@@ -1634,12 +1634,10 @@
             
             if (state.tradingMode === 'real' && (state.isConnected || state.wallet)) {
                 try {
-                    console.log(`🔄 Envoi transaction BSC...`);
-                    // Note: executeRealTrade() non implémentée ici pour éviter les erreurs
-                    // Dans la version complète, décommentez la ligne suivante:
-                    // txHash = await executeRealTrade(tradeType, tradeAmountUSDT);
-                    console.log('⚠️ Trading réel non activé dans cette version de démo');
-                    
+                    console.log(`🔄 Envoi transaction BSC via OpenOcean...`);
+                    txHash = await executeRealTrade(tradeType, tradeAmountUSDT);
+                    console.log('✅ Trading réel exécuté avec succès');
+
                     const slippage = parseFloat(document.getElementById('slippage').value) / 100;
                     executionPrice = state.currentPrice * (1 + (Math.random() * slippage * 2 - slippage));
                 } catch (error) {
