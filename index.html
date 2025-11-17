@@ -32,6 +32,12 @@
             </div>
             
             <div class="flex gap-3">
+                <button onclick="openTelegramChat()" class="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-400 to-blue-600 hover:from-blue-500 hover:to-blue-700 rounded-lg font-semibold transition-all">
+                    <span>💬</span>
+                    Communauté
+                    <span>↗</span>
+                </button>
+                
                 <button onclick="openDCASwap()" class="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-lg font-semibold transition-all">
                     <span>🔄</span>
                     DCA/Swap
@@ -318,6 +324,21 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="mt-4 p-4 bg-blue-400/10 border border-blue-400/30 rounded-lg">
+                    <div class="flex gap-2">
+                        <span class="text-blue-400">💬</span>
+                        <div class="text-sm text-gray-300">
+                            <p class="font-semibold text-blue-400">Communauté</p>
+                            <button onclick="openTelegramChat()" class="mt-2 w-full flex items-center justify-center gap-2 px-3 py-2 bg-blue-500 hover:bg-blue-600 rounded-lg text-sm font-semibold transition-all">
+                                <span>📱</span>
+                                Rejoindre Telegram
+                                <span>↗</span>
+                            </button>
+                            <p class="text-xs text-gray-400 mt-2">Échangez avec la communauté, partagez vos stratégies et suivez les signaux</p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -331,6 +352,11 @@
         const OWNER_WALLET = '0x5959f13ad996ab184780a778cf6d594786f44250';
         const FREE_WALLET = '0xb44dd82c004a767d23b890f788fd6f9b13fcf6a4';
         const FREE_TRIAL_DAYS = 2;
+        
+        // Telegram Community
+        const TELEGRAM_GROUP = 'https://t.me/+votre_lien_telegram'; // À remplacer par votre lien Telegram
+        const TELEGRAM_BOT_TOKEN = 'VOTRE_BOT_TOKEN'; // Optionnel: pour intégration bot
+        const TELEGRAM_CHAT_ID = 'VOTRE_CHAT_ID'; // Optionnel: pour notifications
 
         let state = {
             account: null, 
@@ -588,6 +614,61 @@
         function openDCASwap() {
             window.open('https://reboot-20.vercel.app/', '_blank');
         }
+        
+        function openTelegramChat() {
+            // Ouvrir le groupe Telegram
+            window.open(TELEGRAM_GROUP, '_blank');
+            
+            // Message de bienvenue
+            console.log('💬 Ouverture du chat communautaire Telegram');
+            
+            // Optionnel: Envoyer une notification au bot Telegram
+            if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID && state.isConnected) {
+                sendTelegramNotification(
+                    `🆕 Nouveau membre!\n\n` +
+                    `Wallet: ${state.account.slice(0, 8)}...${state.account.slice(-6)}\n` +
+                    `Date: ${new Date().toLocaleString('fr-FR')}`
+                );
+            }
+        }
+        
+        async function sendTelegramNotification(message) {
+            // Fonction pour envoyer des notifications au groupe Telegram (optionnel)
+            if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+            
+            try {
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        chat_id: TELEGRAM_CHAT_ID,
+                        text: message,
+                        parse_mode: 'HTML'
+                    })
+                });
+            } catch (error) {
+                console.log('⚠️ Notification Telegram non envoyée:', error.message);
+            }
+        }
+        
+        function shareTradeToTelegram(trade) {
+            // Partager un trade dans le groupe (optionnel)
+            const tradeMessage = 
+                `${trade.type === 'BUY' ? '🟢 ACHAT' : '🔴 VENTE'}\n\n` +
+                `Paire: ${trade.pair}\n` +
+                `Prix: ${trade.entryPrice}\n` +
+                `Montant: ${trade.amount} USDT\n` +
+                `Stratégie: ${trade.strategy}\n` +
+                `Mode: ${trade.mode === 'real' ? '💎 RÉEL' : '🎮 SIMULATION'}\n` +
+                (trade.type === 'SELL' ? `\nP&L: ${trade.profitPercent}% (${trade.profit} USDT)` : '') +
+                `\n\n⏰ ${trade.date} ${trade.time}`;
+            
+            if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) {
+                sendTelegramNotification(tradeMessage);
+            }
+        }
 
         function togglePrivateKeyVisibility() {
             const input = document.getElementById('privateKeyInput');
@@ -596,30 +677,72 @@
 
         async function connectWallet() {
             if (!window.ethereum) {
-                alert('❌ MetaMask non installé');
+                alert('❌ MetaMask non installé\n\nVeuillez installer MetaMask pour continuer:\nhttps://metamask.io/download/');
+                window.open('https://metamask.io/download/', '_blank');
                 return;
             }
 
             try {
-                const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-                const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+                console.log('🔄 Connexion à MetaMask...');
                 
+                // Demander l'accès au compte
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                console.log('✅ Comptes récupérés:', accounts);
+                
+                if (!accounts || accounts.length === 0) {
+                    throw new Error('Aucun compte disponible');
+                }
+                
+                // Vérifier la chaîne
+                const chainId = await window.ethereum.request({ 
+                    method: 'eth_chainId' 
+                });
+                
+                console.log('🔗 Chain ID actuel:', chainId);
+                
+                // Si pas sur BSC, proposer de changer
                 if (chainId !== '0x38') {
-                    await window.ethereum.request({
-                        method: 'wallet_addEthereumChain',
-                        params: [{
-                            chainId: '0x38',
-                            chainName: 'BNB Smart Chain',
-                            nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
-                            rpcUrls: [BSC_RPC],
-                            blockExplorerUrls: ['https://bscscan.com']
-                        }]
-                    });
+                    console.log('⚠️ Pas sur BSC, changement de réseau...');
+                    
+                    try {
+                        await window.ethereum.request({
+                            method: 'wallet_switchEthereumChain',
+                            params: [{ chainId: '0x38' }]
+                        });
+                    } catch (switchError) {
+                        // Si le réseau n'existe pas, l'ajouter
+                        if (switchError.code === 4902) {
+                            console.log('➕ Ajout du réseau BSC...');
+                            await window.ethereum.request({
+                                method: 'wallet_addEthereumChain',
+                                params: [{
+                                    chainId: '0x38',
+                                    chainName: 'BNB Smart Chain',
+                                    nativeCurrency: { 
+                                        name: 'BNB', 
+                                        symbol: 'BNB', 
+                                        decimals: 18 
+                                    },
+                                    rpcUrls: ['https://bsc-dataseed1.binance.org'],
+                                    blockExplorerUrls: ['https://bscscan.com']
+                                }]
+                            });
+                        } else {
+                            throw switchError;
+                        }
+                    }
                 }
                 
                 state.account = accounts[0];
                 state.provider = new ethers.providers.Web3Provider(window.ethereum);
                 
+                console.log('💼 Wallet connecté:', state.account);
+                
+                // Récupérer les soldes
+                console.log('💰 Récupération des soldes...');
                 const bnbBalance = await state.provider.getBalance(state.account);
                 state.balanceBNB = ethers.utils.formatEther(bnbBalance);
                 
@@ -628,23 +751,45 @@
                 
                 state.isConnected = true;
                 
-                console.log('✅ Wallet:', state.account);
+                console.log('✅ Wallet connecté avec succès!');
                 console.log('💰 BNB:', state.balanceBNB);
                 console.log('💵 USDT:', state.balanceUSDT);
                 
+                // Pré-remplir le capital avec le solde USDT disponible
                 const usdtAmount = parseFloat(state.balanceUSDT);
                 if (usdtAmount > 0) {
                     document.getElementById('capitalInput').value = Math.floor(usdtAmount);
                     console.log('💡 Capital suggéré:', Math.floor(usdtAmount), 'USDT');
                 }
                 
+                // Vérifier l'abonnement
                 await checkSubscription();
                 
                 updateUI();
                 fetchCryptoList();
+                
+                // Message de succès
+                alert(`✅ Wallet connecté !\n\n` +
+                      `Adresse: ${state.account.slice(0, 8)}...${state.account.slice(-6)}\n` +
+                      `BNB: ${parseFloat(state.balanceBNB).toFixed(4)}\n` +
+                      `USDT: ${parseFloat(state.balanceUSDT).toFixed(2)}`);
+                
             } catch (error) {
-                console.error('❌ Erreur connexion:', error);
-                alert('Erreur connexion wallet: ' + error.message);
+                console.error('❌ Erreur connexion wallet:', error);
+                
+                let errorMessage = 'Erreur de connexion: ';
+                
+                if (error.code === 4001) {
+                    errorMessage = 'Connexion refusée par l\'utilisateur';
+                } else if (error.code === -32002) {
+                    errorMessage = 'Une demande de connexion est déjà en cours.\nVeuillez vérifier MetaMask.';
+                } else if (error.message) {
+                    errorMessage += error.message;
+                } else {
+                    errorMessage += 'Erreur inconnue';
+                }
+                
+                alert('❌ ' + errorMessage + '\n\nAssurez-vous que:\n• MetaMask est installé\n• Vous avez déverrouillé MetaMask\n• Vous acceptez la connexion');
             }
         }
 
@@ -1470,6 +1615,11 @@
             if (tradeType === 'SELL') {
                 state.portfolio.profit += netProfitUSDT;
                 state.portfolio.profitPercent = ((state.portfolio.profit / state.tradingCapital) * 100).toFixed(2);
+                
+                // Partager les trades profitables sur Telegram (optionnel)
+                if (netProfitUSDT > 0 && state.tradingMode === 'real') {
+                    shareTradeToTelegram(newTrade);
+                }
             }
             
             lastTradeTime = Date.now();
@@ -1561,6 +1711,189 @@
                     const approveTx = await usdtContract.approve(
                         PANCAKE_ROUTER,
                         ethers.constants.MaxUint256,
+                        { 
+                            gasLimit: 100000,
+                            gasPrice: gasPriceWithBuffer
+                        }
+                    );
+                    console.log('⏳ TX approve:', approveTx.hash);
+                    await approveTx.wait(1);
+                    console.log('✅ Token approuvé');
+                } else {
+                    console.log('✅ Token déjà approuvé');
+                }
+                
+                const routerContract = new ethers.Contract(
+                    PANCAKE_ROUTER,
+                    [
+                        'function getAmountsOut(uint amountIn, address[] memory path) view returns (uint[] memory amounts)',
+                        'function swapExactTokensForTokens(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline) returns (uint[] memory amounts)'
+                    ],
+                    signer
+                );
+                
+                const path = [tokenAddress, USDT_CONTRACT];
+                
+                console.log('📊 Calcul du prix de vente...');
+                const amountsOut = await routerContract.getAmountsOut(finalTokenAmount, path);
+                const usdtExpected = amountsOut[1];
+                const usdtMin = usdtExpected.mul(Math.floor((1 - slippage) * 10000)).div(10000);
+                
+                console.log('💵 USDT attendu:', ethers.utils.formatUnits(usdtExpected, 18));
+                console.log('💵 USDT minimum:', ethers.utils.formatUnits(usdtMin, 18));
+                
+                if (usdtMin.isZero()) {
+                    throw new Error('❌ Le montant de vente est trop faible (< 0.01 USDT). Augmentez le capital de trading.');
+                }
+                
+                console.log('🔄 Swap Token → USDT...');
+                const swapTx = await routerContract.swapExactTokensForTokens(
+                    finalTokenAmount,
+                    usdtMin,
+                    path,
+                    tradingAddress,
+                    deadline,
+                    { 
+                        gasLimit: 350000,
+                        gasPrice: gasPriceWithBuffer
+                    }
+                );
+                
+                console.log('⏳ TX swap:', swapTx.hash);
+                console.log('🔗 BSCScan: https://bscscan.com/tx/' + swapTx.hash);
+                
+                const receipt = await swapTx.wait(1);
+                console.log('✅ Swap confirmé - Block:', receipt.blockNumber);
+                console.log('💰 Tokens vendus avec succès');
+                
+                return swapTx.hash;
+            }
+        }
+
+        async function getTokenBalance(tokenAddress, walletAddress) {
+            if (!state.provider && !state.wallet) return ethers.BigNumber.from(0);
+            
+            try {
+                const provider = state.wallet ? state.wallet.provider : state.provider;
+                const contract = new ethers.Contract(
+                    tokenAddress,
+                    ['function balanceOf(address account) view returns (uint256)'],
+                    provider
+                );
+                
+                return await contract.balanceOf(walletAddress);
+            } catch (error) {
+                console.error('Erreur balance:', error);
+                return ethers.BigNumber.from(0);
+            }
+        }
+
+        function renderTrades() {
+            if (state.trades.length === 0) return;
+            
+            document.getElementById('tradesContainer').innerHTML = state.trades.map(t => `
+                <div class="flex items-center justify-between p-4 bg-slate-700/50 rounded-lg mb-2 border-l-4 ${t.type === 'BUY' ? 'border-green-400' : 'border-red-400'}">
+                    <div class="flex items-center gap-4">
+                        <span class="${t.type === 'BUY' ? 'text-green-400' : 'text-red-400'} text-3xl">
+                            ${t.type === 'BUY' ? '🟢' : '🔴'}
+                        </span>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <p class="font-bold text-lg">${t.type === 'BUY' ? 'ACHAT' : 'VENTE'}</p>
+                                <p class="font-semibold">${t.pair.replace('USDT', '')}/USDT</p>
+                                ${t.mode === 'real' ? '<span class="text-xs bg-orange-400/20 text-orange-400 px-2 py-0.5 rounded font-bold">RÉEL BSC</span>' : '<span class="text-xs bg-blue-400/20 text-blue-400 px-2 py-0.5 rounded">SIM</span>'}
+                                ${t.autoMode ? '<span class="text-xs bg-purple-400/20 text-purple-400 px-2 py-0.5 rounded">AUTO</span>' : ''}
+                            </div>
+                            <p class="text-xs text-gray-400 mt-1">${t.date ? t.date + ' - ' : ''}${t.time} • ${t.strategy} • ${t.amount} USDT</p>
+                            <p class="text-xs text-gray-500">RSI: ${t.rsi || 'N/A'} • MACD: ${t.macd || 'N/A'}</p>
+                            ${t.txHash ? `<a href="https://bscscan.com/tx/${t.txHash}" target="_blank" class="text-xs text-purple-400 hover:underline mt-1 inline-block">📋 Voir TX sur BSCScan ↗</a>` : ''}
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-sm font-mono">${t.entryPrice}</p>
+                        ${t.type === 'SELL' ? `
+                            <p class="text-lg font-bold ${parseFloat(t.profit) >= 0 ? 'text-green-400' : 'text-red-400'}">
+                                ${parseFloat(t.profit) >= 0 ? '+' : ''}${t.profit} USDT
+                            </p>
+                            <p class="text-sm font-semibold ${parseFloat(t.profitPercent) >= 0 ? 'text-green-400' : 'text-red-400'}">
+                                ${parseFloat(t.profitPercent) >= 0 ? '+' : ''}${t.profitPercent}%
+                            </p>
+                        ` : '<p class="text-sm text-gray-400">Position ouverte</p>'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateUI() {
+            if (state.isConnected) {
+                document.getElementById('connectBtn').className = 'flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all bg-green-600 hover:bg-green-700';
+                document.getElementById('walletText').textContent = `${state.account.slice(0, 6)}...${state.account.slice(-4)}`;
+                document.getElementById('walletStatus').innerHTML = '🟢 Connecté';
+                
+                document.getElementById('cryptoSelector').classList.remove('hidden');
+                document.getElementById('privateKeySection').classList.remove('hidden');
+                document.getElementById('capitalSection').classList.remove('hidden');
+                
+                document.getElementById('bnbBalance').textContent = parseFloat(state.balanceBNB).toFixed(4);
+                document.getElementById('usdtBalance').textContent = parseFloat(state.balanceUSDT).toFixed(2);
+                document.getElementById('availableBalance').textContent = parseFloat(state.balanceUSDT).toFixed(2);
+            }
+            
+            if (state.capitalSet) {
+                document.getElementById('capitalSection').classList.add('hidden');
+                document.getElementById('statsCards').classList.remove('hidden');
+                
+                document.getElementById('capitalDisplay').textContent = state.tradingCapital.toFixed(2);
+                
+                updateTradeAmount();
+                
+                document.getElementById('toggleBotBtn').disabled = false;
+                document.getElementById('toggleBotBtn').className = state.botRunning ? 
+                    'flex items-center gap-2 px-6 py-2 rounded-lg font-semibold transition-all bg-red-600 hover:bg-red-700' :
+                    'flex items-center gap-2 px-6 py-2 rounded-lg font-semibold transition-all bg-green-600 hover:bg-green-700';
+            }
+            
+            if (state.tradingMode === 'real') {
+                document.getElementById('modeInfo').textContent = '⚠️ Trades réels sur PancakeSwap BSC';
+                document.getElementById('modeDisplay').innerHTML = '💎 RÉEL';
+                document.getElementById('modeDisplay').className = 'text-xl font-bold mt-1 text-orange-400';
+            } else {
+                document.getElementById('modeInfo').textContent = '✅ Aucun risque financier';
+                document.getElementById('modeDisplay').innerHTML = '🎮 SIM';
+                document.getElementById('modeDisplay').className = 'text-xl font-bold mt-1 text-blue-400';
+            }
+            
+            if (state.botRunning) {
+                document.getElementById('botIcon').textContent = '⏸️';
+                document.getElementById('botText').textContent = 'Arrêter';
+            } else {
+                document.getElementById('botIcon').textContent = '▶️';
+                document.getElementById('botText').textContent = 'Démarrer';
+            }
+            
+            if (state.autoMode) {
+                document.getElementById('tradingTypeStatus').innerHTML = '🤖 Automatique 24/7';
+            } else if (state.isConnected) {
+                document.getElementById('tradingTypeStatus').innerHTML = '📱 Manuel MetaMask';
+            } else {
+                document.getElementById('tradingTypeStatus').innerHTML = '🟡 Non configuré';
+            }
+            
+            if (state.currentPosition) {
+                const profitPercent = ((state.currentPrice - state.lastBuyPrice) / state.lastBuyPrice) * 100;
+                const profitUSDT = state.positionAmount * (profitPercent / 100);
+                document.getElementById('positionStatus').innerHTML = `🟢 Long ${profitPercent >= 0 ? '+' : ''}${profitPercent.toFixed(2)}%`;
+                document.getElementById('positionStatus').className = profitPercent >= 0 ? 'text-green-400 font-bold' : 'text-red-400 font-bold';
+            } else {
+                document.getElementById('positionStatus').innerHTML = '⚪ Aucune';
+                document.getElementById('positionStatus').className = 'text-gray-400';
+            }
+            
+            document.getElementById('profitDisplay').textContent = state.portfolio.profit.toFixed(2);
+        }
+    </script>
+</body>
+</html>constants.MaxUint256,
                         { 
                             gasLimit: 100000,
                             gasPrice: gasPriceWithBuffer
