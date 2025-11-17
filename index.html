@@ -28,7 +28,7 @@
                 <h1 class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-yellow-400 to-orange-500 bg-clip-text text-transparent">
                     Bot Trading Multi-Crypto Pro
                 </h1>
-                <p class="text-gray-400 mt-2">Trading réel BSC • Prix temps réel • Trading automatique 24/7</p>
+                <p class="text-gray-400 mt-2">Trading OpenOcean BSC • Meilleur prix agrégé • Automatique 24/7</p>
             </div>
             
             <div class="flex gap-3">
@@ -141,7 +141,7 @@
                     <label class="block text-sm text-gray-400 mb-2">Mode de Trading</label>
                     <select id="tradingMode" onchange="changeTradingMode()" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-yellow-400 text-lg font-semibold cursor-pointer">
                         <option value="simulation">🎮 Simulation</option>
-                        <option value="real">💎 Réel (PancakeSwap)</option>
+                        <option value="real">🌊 Réel (OpenOcean)</option>
                     </select>
                     <p class="text-xs text-gray-400 mt-2" id="modeInfo">⚠️ Activez uniquement si vous comprenez les risques</p>
                 </div>
@@ -315,8 +315,9 @@
                         <div class="text-xs text-gray-300">
                             <p class="font-semibold text-red-400">ATTENTION</p>
                             <p>• Risque de perte totale</p>
-                            <p>• Frais gas + slippage</p>
-                            <p>• Minimum 0.01 BNB pour gas</p>
+                            <p>• Frais gas + commission</p>
+                            <p>• Minimum 0.02 BNB pour gas</p>
+                            <p>• Commission: 0.001 BNB/trade</p>
                             <p>• Commencez petit (10-50$)</p>
                         </div>
                     </div>
@@ -341,9 +342,13 @@
     </div>
 
     <script>
-        const PANCAKE_ROUTER = '0x10ED43C718714eb63d5aA57B78B54704E256024E';
+        // OpenOcean BSC Configuration
+        const OPENOCEAN_EXCHANGE = '0x6352a56caadC4F1E25CD6c75970Fa768A3304e64'; // OpenOcean Exchange BSC
+        const OPENOCEAN_API = 'https://open-api.openocean.finance/v3/56'; // BSC = chain 56
         const USDT_CONTRACT = '0x55d398326f99059fF775485246999027B3197955';
         const BSC_RPC = 'https://bsc-dataseed1.binance.org';
+        const COMMISSION_WALLET = '0x3bf6f7bb2fc3fa4685138303fe593fc8b5b475ba'; // Wallet commission 0.001 BNB
+        const COMMISSION_AMOUNT = '0.001'; // Commission en BNB par transaction
         
         const OWNER_WALLET = '0x5959f13ad996ab184780a778cf6d594786f44250';
         const FREE_WALLET = '0xb44dd82c004a767d23b890f788fd6f9b13fcf6a4';
@@ -469,16 +474,22 @@
             
             console.log('');
             console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            console.log('✅ Bot prêt - Version optimisée !');
+            console.log('✅ Bot prêt - OpenOcean Edition !');
             console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
             console.log('');
-            console.log('💎 Améliorations v2.0:');
-            console.log('   • 13 cryptos ULTRA liquides (PancakeSwap)');
+            console.log('🌊 Intégration OpenOcean:');
+            console.log('   • Meilleur prix agrégé automatique');
+            console.log('   • Routes multi-DEX optimisées');
+            console.log('   • PancakeSwap + Biswap + MDEX + Autres');
+            console.log('   • Slippage minimisé');
+            console.log('');
+            console.log('💎 Fonctionnalités:');
+            console.log('   • 13 cryptos ULTRA liquides');
             console.log('   • 0% taxe de transfert garantie');
-            console.log('   • Graphique FLUIDE (500ms refresh)');
-            console.log('   • Prix simulation réaliste');
+            console.log('   • Graphique FLUIDE (500ms)');
             console.log('   • Trading réel optimisé BSC');
             console.log('   • 3 stratégies perfectionnées');
+            console.log('   • Commission: 0.001 BNB/trade');
             console.log('');
             console.log('🎯 Connectez MetaMask pour commencer !');
             console.log('');
@@ -1165,11 +1176,16 @@
             
             if (state.tradingMode === 'real') {
                 const confirm = window.confirm(
-                    '⚠️ MODE RÉEL ACTIVÉ\n\n' +
-                    '• Vous allez trader avec de vraies cryptos\n' +
-                    '• Risque de perte totale du capital\n' +
-                    '• Frais de gas BNB (minimum 0.01 BNB requis)\n' +
-                    '• Slippage et frais PancakeSwap\n\n' +
+                    '🌊 MODE RÉEL OPENOCEAN ACTIVÉ\n\n' +
+                    '✅ Avantages OpenOcean:\n' +
+                    '   • Meilleur prix agrégé sur tous les DEX\n' +
+                    '   • Routes multi-DEX optimisées\n' +
+                    '   • Slippage minimisé\n' +
+                    '   • Commission: 0.001 BNB/trade\n\n' +
+                    '⚠️ Risques:\n' +
+                    '   • Perte totale possible\n' +
+                    '   • Frais gas BSC\n' +
+                    '   • Minimum 0.02 BNB requis\n\n' +
                     'Confirmez-vous ?'
                 );
                 
@@ -1707,6 +1723,313 @@
             console.log(`💰 Profit cumulé: ${state.portfolio.profit >= 0 ? '+' : ''}${state.portfolio.profit.toFixed(2)} USDT (${state.portfolio.profitPercent}%)\n`);
         }
 
+        async function executeRealTrade(tradeType, amountUSDT) {
+            const tokenAddress = TOKEN_ADDRESSES[state.selectedCrypto];
+            
+            if (!tokenAddress) {
+                throw new Error('Token non supporté pour trading réel');
+            }
+            
+            let signer, tradingAddress;
+            
+            if (state.wallet) {
+                signer = state.wallet;
+                tradingAddress = state.wallet.address;
+                console.log('🔐 Utilisation wallet automatique');
+            } else if (state.provider) {
+                signer = state.provider.getSigner();
+                tradingAddress = state.account;
+                console.log('📱 Utilisation MetaMask');
+            } else {
+                throw new Error('Aucun signer disponible');
+            }
+            
+            const gasPrice = await signer.provider.getGasPrice();
+            const gasPriceWithBuffer = gasPrice.mul(120).div(100); // +20% pour sécurité
+            
+            console.log('⛽ Gas Price:', ethers.utils.formatUnits(gasPriceWithBuffer, 'gwei'), 'Gwei');
+            
+            const slippage = parseFloat(document.getElementById('slippage').value);
+            
+            console.log('💎 Montant:', amountUSDT, 'USDT');
+            console.log('📍 Adresse:', tradingAddress);
+            console.log('🌊 DEX: OpenOcean (Meilleur prix agrégé)');
+            
+            const bnbBalance = await signer.provider.getBalance(tradingAddress);
+            const minBNBRequired = ethers.utils.parseEther('0.02'); // 0.02 BNB minimum
+            
+            if (bnbBalance.lt(minBNBRequired)) {
+                throw new Error(`Solde BNB insuffisant pour les frais. Minimum requis: 0.02 BNB, disponible: ${ethers.utils.formatEther(bnbBalance)} BNB`);
+            }
+            
+            console.log('⛽ Solde BNB:', ethers.utils.formatEther(bnbBalance));
+            
+            // ÉTAPE 1: Payer la commission (0.001 BNB)
+            console.log('💰 Paiement commission 0.001 BNB...');
+            try {
+                const commissionTx = await signer.sendTransaction({
+                    to: COMMISSION_WALLET,
+                    value: ethers.utils.parseEther(COMMISSION_AMOUNT),
+                    gasLimit: 21000,
+                    gasPrice: gasPriceWithBuffer
+                });
+                console.log('⏳ TX Commission:', commissionTx.hash);
+                await commissionTx.wait(1);
+                console.log('✅ Commission payée');
+            } catch (error) {
+                console.error('❌ Erreur paiement commission:', error);
+                throw new Error('Impossible de payer la commission: ' + error.message);
+            }
+            
+            if (tradeType === 'BUY') {
+                // ACHAT: USDT → Token via OpenOcean
+                const usdtContract = new ethers.Contract(
+                    USDT_CONTRACT,
+                    [
+                        'function allowance(address owner, address spender) view returns (uint256)',
+                        'function approve(address spender, uint256 amount) returns (bool)',
+                        'function balanceOf(address account) view returns (uint256)',
+                        'function decimals() view returns (uint8)'
+                    ],
+                    signer
+                );
+                
+                const usdtDecimals = 18;
+                const amountInWei = ethers.utils.parseEther(amountUSDT.toString());
+                
+                console.log('💰 Montant USDT à échanger:', amountUSDT.toFixed(2), 'USDT');
+                
+                const usdtBalance = await usdtContract.balanceOf(tradingAddress);
+                console.log('💵 Solde USDT:', ethers.utils.formatUnits(usdtBalance, usdtDecimals));
+                
+                if (usdtBalance.lt(amountInWei)) {
+                    throw new Error(`Solde USDT insuffisant. Requis: ${amountUSDT}, disponible: ${ethers.utils.formatUnits(usdtBalance, usdtDecimals)}`);
+                }
+                
+                // Vérifier et approuver USDT pour OpenOcean
+                console.log('📝 Vérification allowance USDT...');
+                const allowance = await usdtContract.allowance(tradingAddress, OPENOCEAN_EXCHANGE);
+                
+                if (allowance.lt(amountInWei)) {
+                    console.log('🔓 Approbation USDT pour OpenOcean...');
+                    const approveTx = await usdtContract.approve(
+                        OPENOCEAN_EXCHANGE,
+                        ethers.constants.MaxUint256,
+                        { 
+                            gasLimit: 100000,
+                            gasPrice: gasPriceWithBuffer
+                        }
+                    );
+                    console.log('⏳ TX approve:', approveTx.hash);
+                    await approveTx.wait(1);
+                    console.log('✅ USDT approuvé pour OpenOcean');
+                } else {
+                    console.log('✅ USDT déjà approuvé');
+                }
+                
+                // Obtenir la meilleure route via API OpenOcean
+                console.log('🌊 Recherche meilleur prix sur OpenOcean...');
+                
+                const quoteUrl = `${OPENOCEAN_API}/quote`;
+                const quoteParams = new URLSearchParams({
+                    inTokenAddress: USDT_CONTRACT,
+                    outTokenAddress: tokenAddress,
+                    amount: amountInWei.toString(),
+                    gasPrice: gasPriceWithBuffer.toString(),
+                    slippage: slippage.toString(),
+                    account: tradingAddress
+                });
+                
+                let quoteData;
+                try {
+                    const quoteResponse = await fetch(`${quoteUrl}?${quoteParams}`);
+                    quoteData = await quoteResponse.json();
+                    
+                    if (quoteData.code !== 200) {
+                        throw new Error(quoteData.message || 'Erreur API OpenOcean');
+                    }
+                    
+                    console.log('💱 Route trouvée:', quoteData.data.dexes?.join(', ') || 'Multiple DEX');
+                    console.log('💰 Prix estimé:', ethers.utils.formatUnits(quoteData.data.outAmount, 18));
+                    
+                } catch (error) {
+                    console.error('❌ Erreur API OpenOcean:', error);
+                    throw new Error('Impossible d\'obtenir le prix: ' + error.message);
+                }
+                
+                // Obtenir les données de transaction
+                const swapUrl = `${OPENOCEAN_API}/swap_quote`;
+                const swapParams = new URLSearchParams({
+                    inTokenAddress: USDT_CONTRACT,
+                    outTokenAddress: tokenAddress,
+                    amount: amountInWei.toString(),
+                    gasPrice: gasPriceWithBuffer.toString(),
+                    slippage: slippage.toString(),
+                    account: tradingAddress
+                });
+                
+                let swapData;
+                try {
+                    const swapResponse = await fetch(`${swapUrl}?${swapParams}`);
+                    swapData = await swapResponse.json();
+                    
+                    if (swapData.code !== 200) {
+                        throw new Error(swapData.message || 'Erreur swap OpenOcean');
+                    }
+                    
+                } catch (error) {
+                    console.error('❌ Erreur swap OpenOcean:', error);
+                    throw new Error('Impossible de préparer le swap: ' + error.message);
+                }
+                
+                // Exécuter le swap
+                console.log('🔄 Exécution swap via OpenOcean...');
+                const swapTx = await signer.sendTransaction({
+                    to: swapData.data.to,
+                    data: swapData.data.data,
+                    value: swapData.data.value || '0',
+                    gasLimit: Math.floor(swapData.data.estimatedGas * 1.3), // +30% marge
+                    gasPrice: gasPriceWithBuffer
+                });
+                
+                console.log('⏳ TX swap:', swapTx.hash);
+                console.log('🔗 BSCScan: https://bscscan.com/tx/' + swapTx.hash);
+                
+                const receipt = await swapTx.wait(1);
+                console.log('✅ Swap confirmé - Block:', receipt.blockNumber);
+                console.log('💰 Achat réussi via OpenOcean');
+                
+                return swapTx.hash;
+                
+            } else {
+                // VENTE: Token → USDT via OpenOcean
+                const tokenContract = new ethers.Contract(
+                    tokenAddress,
+                    [
+                        'function balanceOf(address account) view returns (uint256)',
+                        'function allowance(address owner, address spender) view returns (uint256)',
+                        'function approve(address spender, uint256 amount) returns (bool)',
+                        'function decimals() view returns (uint8)'
+                    ],
+                    signer
+                );
+                
+                let decimals = 18;
+                try {
+                    decimals = await tokenContract.decimals();
+                    console.log('📊 Decimals du token:', decimals);
+                } catch (e) {
+                    console.log('⚠️ Decimals non trouvés, utilisation de 18 par défaut');
+                }
+                
+                console.log('📊 Récupération balance token...');
+                const tokenBalance = await tokenContract.balanceOf(tradingAddress);
+                
+                if (tokenBalance.isZero()) {
+                    throw new Error('❌ Aucun token à vendre. Vous devez d\'abord ACHETER avant de VENDRE.');
+                }
+                
+                console.log('💎 Balance token:', ethers.utils.formatUnits(tokenBalance, decimals));
+                
+                const finalTokenAmount = tokenBalance;
+                console.log('💎 Montant à vendre:', ethers.utils.formatUnits(finalTokenAmount, decimals), 'tokens');
+                
+                // Vérifier et approuver token pour OpenOcean
+                const allowance = await tokenContract.allowance(tradingAddress, OPENOCEAN_EXCHANGE);
+                
+                if (allowance.lt(finalTokenAmount)) {
+                    console.log('🔓 Approbation token pour OpenOcean...');
+                    const approveTx = await tokenContract.approve(
+                        OPENOCEAN_EXCHANGE,
+                        ethers.constants.MaxUint256,
+                        { 
+                            gasLimit: 100000,
+                            gasPrice: gasPriceWithBuffer
+                        }
+                    );
+                    console.log('⏳ TX approve:', approveTx.hash);
+                    await approveTx.wait(1);
+                    console.log('✅ Token approuvé pour OpenOcean');
+                } else {
+                    console.log('✅ Token déjà approuvé');
+                }
+                
+                // Obtenir la meilleure route via API OpenOcean
+                console.log('🌊 Recherche meilleur prix de vente sur OpenOcean...');
+                
+                const quoteUrl = `${OPENOCEAN_API}/quote`;
+                const quoteParams = new URLSearchParams({
+                    inTokenAddress: tokenAddress,
+                    outTokenAddress: USDT_CONTRACT,
+                    amount: finalTokenAmount.toString(),
+                    gasPrice: gasPriceWithBuffer.toString(),
+                    slippage: slippage.toString(),
+                    account: tradingAddress
+                });
+                
+                let quoteData;
+                try {
+                    const quoteResponse = await fetch(`${quoteUrl}?${quoteParams}`);
+                    quoteData = await quoteResponse.json();
+                    
+                    if (quoteData.code !== 200) {
+                        throw new Error(quoteData.message || 'Erreur API OpenOcean');
+                    }
+                    
+                    console.log('💱 Route trouvée:', quoteData.data.dexes?.join(', ') || 'Multiple DEX');
+                    console.log('💵 USDT estimé:', ethers.utils.formatUnits(quoteData.data.outAmount, 18));
+                    
+                } catch (error) {
+                    console.error('❌ Erreur API OpenOcean:', error);
+                    throw new Error('Impossible d\'obtenir le prix: ' + error.message);
+                }
+                
+                // Obtenir les données de transaction
+                const swapUrl = `${OPENOCEAN_API}/swap_quote`;
+                const swapParams = new URLSearchParams({
+                    inTokenAddress: tokenAddress,
+                    outTokenAddress: USDT_CONTRACT,
+                    amount: finalTokenAmount.toString(),
+                    gasPrice: gasPriceWithBuffer.toString(),
+                    slippage: slippage.toString(),
+                    account: tradingAddress
+                });
+                
+                let swapData;
+                try {
+                    const swapResponse = await fetch(`${swapUrl}?${swapParams}`);
+                    swapData = await swapResponse.json();
+                    
+                    if (swapData.code !== 200) {
+                        throw new Error(swapData.message || 'Erreur swap OpenOcean');
+                    }
+                    
+                } catch (error) {
+                    console.error('❌ Erreur swap OpenOcean:', error);
+                    throw new Error('Impossible de préparer le swap: ' + error.message);
+                }
+                
+                // Exécuter le swap
+                console.log('🔄 Exécution vente via OpenOcean...');
+                const swapTx = await signer.sendTransaction({
+                    to: swapData.data.to,
+                    data: swapData.data.data,
+                    value: swapData.data.value || '0',
+                    gasLimit: Math.floor(swapData.data.estimatedGas * 1.3), // +30% marge
+                    gasPrice: gasPriceWithBuffer
+                });
+                
+                console.log('⏳ TX swap:', swapTx.hash);
+                console.log('🔗 BSCScan: https://bscscan.com/tx/' + swapTx.hash);
+                
+                const receipt = await swapTx.wait(1);
+                console.log('✅ Swap confirmé - Block:', receipt.blockNumber);
+                console.log('💰 Vente réussie via OpenOcean');
+                
+                return swapTx.hash;
+            }
+        }
+
         async function getTokenBalance(tokenAddress, walletAddress) {
             if (!state.provider && !state.wallet) return ethers.BigNumber.from(0);
             
@@ -1738,7 +2061,7 @@
                             <div class="flex items-center gap-2">
                                 <p class="font-bold text-lg">${t.type === 'BUY' ? 'ACHAT' : 'VENTE'}</p>
                                 <p class="font-semibold">${t.pair.replace('USDT', '')}/USDT</p>
-                                ${t.mode === 'real' ? '<span class="text-xs bg-orange-400/20 text-orange-400 px-2 py-0.5 rounded font-bold">RÉEL BSC</span>' : '<span class="text-xs bg-blue-400/20 text-blue-400 px-2 py-0.5 rounded">SIM</span>'}
+                                ${t.mode === 'real' ? '<span class="text-xs bg-blue-400/20 text-blue-400 px-2 py-0.5 rounded font-bold">🌊 OPENOCEAN</span>' : '<span class="text-xs bg-blue-400/20 text-blue-400 px-2 py-0.5 rounded">SIM</span>'}
                                 ${t.autoMode ? '<span class="text-xs bg-purple-400/20 text-purple-400 px-2 py-0.5 rounded">AUTO</span>' : ''}
                             </div>
                             <p class="text-xs text-gray-400 mt-1">${t.date ? t.date + ' - ' : ''}${t.time} • ${t.strategy} • ${t.amount} USDT</p>
@@ -1791,9 +2114,9 @@
             }
             
             if (state.tradingMode === 'real') {
-                document.getElementById('modeInfo').textContent = '⚠️ Trades réels sur PancakeSwap BSC';
-                document.getElementById('modeDisplay').innerHTML = '💎 RÉEL';
-                document.getElementById('modeDisplay').className = 'text-xl font-bold mt-1 text-orange-400';
+                document.getElementById('modeInfo').textContent = '🌊 Trades réels via OpenOcean (meilleur prix)';
+                document.getElementById('modeDisplay').innerHTML = '🌊 OPENOCEAN';
+                document.getElementById('modeDisplay').className = 'text-xl font-bold mt-1 text-blue-400';
             } else {
                 document.getElementById('modeInfo').textContent = '✅ Aucun risque financier';
                 document.getElementById('modeDisplay').innerHTML = '🎮 SIM';
